@@ -115,5 +115,15 @@ async def export_yesterday() -> None:
     log.info(f"Exported {len(df)} rows → {out_path} ({out_path.stat().st_size:,} bytes)")
 
 
+async def _traced_export() -> None:
+    import telemetry
+    telemetry.setup("badi-exporter")
+    try:
+        with telemetry.tracer.start_as_current_span("badi.export_yesterday"):
+            await export_yesterday()
+    finally:
+        telemetry.shutdown()
+
+
 if __name__ == "__main__":
-    asyncio.run(export_yesterday())
+    asyncio.run(_traced_export())

@@ -19,6 +19,7 @@ import sys
 
 import structlog
 
+import telemetry
 from db import create_pool, write_reading
 from websocket_handler import WebSocketClient
 
@@ -59,12 +60,16 @@ async def collection_loop(pool) -> None:
         try:
             async with client.connect() as ws:
                 log.info("connected", url=WEBSOCKET_URL)
+                telemetry.mark("badi.connected", **{"badi.after_backoff_s": backoff})
                 backoff = INITIAL_BACKOFF
 
                 while not _shutdown_event.is_set():
                     now = asyncio.get_event_loop().time()
                     if now - last_stats >= STATS_INTERVAL:
                         log.info("stats", writes=writes, errors=errors)
+                        telemetry.mark("badi.stats", **{"badi.writes": writes,
+                                                        "badi.write_errors": errors,
+                                                        "badi.interval_s": STATS_INTERVAL})
                         writes = errors = 0
                         last_stats = now
 
@@ -88,11 +93,13 @@ async def collection_loop(pool) -> None:
             if _shutdown_event.is_set():
                 return
             log.info("reconnecting", delay=backoff)
+            telemetry.mark("badi.disconnected", error=e, **{"badi.reconnect_in_s": backoff})
             await asyncio.sleep(backoff)
             backoff = min(backoff * BACKOFF_FACTOR, MAX_BACKOFF)
 
 
 async def _main() -> None:
+    telemetry.setup("badi-collector")
     pool = await create_pool()
     log.info("collector starting", url=WEBSOCKET_URL, stats_interval=STATS_INTERVAL)
     try:
@@ -110,6 +117,7 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
 
+    telemetry.shutdown()
     log.info("collector stopped")
 
 

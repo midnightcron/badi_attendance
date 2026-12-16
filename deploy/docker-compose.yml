@@ -33,6 +33,10 @@ services:
       WEBSOCKET_URL: wss://badi-public.crowdmonitor.ch:9591/api
       LOG_LEVEL: INFO
       STATS_INTERVAL_SECONDS: "300"
+      # Traces to the Pi's Collector (/home/pi/rc/observability)
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: badi-collector
+    networks: [default, observability]
     secrets:
       - pg_password
 
@@ -48,6 +52,14 @@ services:
     environment:
       DATABASE_URL: postgresql://badi@postgres/badi
       LOG_LEVEL: INFO
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_SERVICE_NAME: badi-api
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "api/health_check,static"
+    networks: [default, observability]
     secrets:
       - pg_password
     # Not exposed directly — cloudflared proxies to this port.
@@ -71,6 +83,9 @@ services:
     environment:
       DATABASE_URL: postgresql://badi@postgres/badi
       PARQUET_DIR: /data/parquet
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: badi-exporter
+    networks: [default, observability]
     secrets:
       - pg_password
 
@@ -88,3 +103,7 @@ secrets:
     file: ./secrets/pg_password
   cf_tunnel_token:
     file: ./secrets/cf_tunnel_token
+
+networks:
+  observability:
+    external: true   # created by /home/pi/rc/observability

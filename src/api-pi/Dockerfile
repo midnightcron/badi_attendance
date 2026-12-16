@@ -10,4 +10,5 @@ COPY . .
 RUN useradd --create-home appuser
 USER appuser
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# opentelemetry-instrument traces requests and asyncpg queries when OTEL_* is set
+CMD ["opentelemetry-instrument", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
