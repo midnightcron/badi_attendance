@@ -154,7 +154,7 @@ See [QUICKSTART.md](QUICKSTART.md) for detailed steps.
 | -------------------- | ------ | ---------------------------------------- | ------------------------------ |
 | `/api/health_check`  | GET    | —                                        | Runtime health + config status |
 | `/api/occupancy`     | GET    | `days`, `resolution`, `date`, `location` | Query occupancy data as JSON   |
-| `/api/dashboard`     | GET    | `days`, `location`                       | Interactive Plotly dashboard   |
+| `/api/dashboard`     | GET    | `location`                               | Retired Dec 2026: 301 to `/pool/{location}` |
 
 **`location`** values: `oerlikon` (default) or `city`
 

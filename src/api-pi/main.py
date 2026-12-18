@@ -6,7 +6,7 @@ Replaces the Azure Function App (src/api/).
 Routes:
     GET /api/health_check
     GET /api/occupancy
-    GET /api/dashboard
+    GET /api/dashboard   (retired: 301 to /pool/{location})
 """
 
 import logging
