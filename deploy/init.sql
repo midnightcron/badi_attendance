@@ -48,6 +48,10 @@ SELECT add_continuous_aggregate_policy(
 -- ── Compression policy ───────────────────────────────────────────────────────
 -- Compress chunks older than 7 days. ~21k rows/day at 2 int columns → trivial.
 
+-- Compression must be enabled before the policy; without it the policy was never
+-- created and nothing got compressed (fixed Dec 2026: 630 MB -> 40 MB).
+ALTER TABLE occupancy SET (timescaledb.compress, timescaledb.compress_orderby = 'ts DESC');
+
 SELECT add_compression_policy(
     'occupancy',
     INTERVAL '7 days',
