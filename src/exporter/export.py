@@ -115,15 +115,33 @@ async def export_yesterday() -> None:
     log.info(f"Exported {len(df)} rows → {out_path} ({out_path.stat().st_size:,} bytes)")
 
 
-async def _traced_export() -> None:
+async def refresh_rollups(backfill: bool = False) -> int:
+    """Daily rollup: the last 7 local days nightly (late readings), or all history."""
+    import rollups
+    today = datetime.now(_TZ).date()
+    conn = await asyncpg.connect(os.environ["DATABASE_URL"], password=_password())
+    try:
+        await rollups.ensure_schema(conn)
+        first = (await conn.fetchval("SELECT min(ts) FROM occupancy")).astimezone(_TZ).date() \
+            if backfill else today - timedelta(days=7)
+        rows = await rollups.refresh_daily(conn, first, today - timedelta(days=1))
+    finally:
+        await conn.close()
+    log.info(f"Daily rollup: {rows} rows from {first}")
+    return rows
+
+
+async def _traced_export(backfill: bool = False) -> None:
     import telemetry
     telemetry.setup("badi-exporter")
     try:
         with telemetry.tracer.start_as_current_span("badi.export_yesterday"):
             await export_yesterday()
+        with telemetry.tracer.start_as_current_span("badi.rollup_daily") as s:
+            s.set_attribute("badi.rollup_rows", await refresh_rollups(backfill))
     finally:
         telemetry.shutdown()
 
 
 if __name__ == "__main__":
-    asyncio.run(_traced_export())
+    asyncio.run(_traced_export(backfill="--backfill" in sys.argv))

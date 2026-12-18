@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY export.py telemetry.py ./
+COPY export.py telemetry.py rollups.py ./
 
 RUN useradd --create-home appuser
 USER appuser

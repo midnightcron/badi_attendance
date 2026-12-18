@@ -64,3 +64,9 @@ SELECT add_compression_policy(
 
 ALTER SYSTEM SET synchronous_commit = 'off';
 SELECT pg_reload_conf();
+
+-- ── Daily rollup and opening hours ───────────────────────────────────────────
+-- Created and filled by the nightly exporter (src/exporter/rollups.py): opening_hours
+-- (public hours per location and weekday, dow 0 = Monday) and occupancy_daily (one
+-- row per Zurich day and location, over public opening hours). Note the counter also
+-- counts club training outside public hours (e.g. Oerlikon Mon/Tue/Thu 20-22).
