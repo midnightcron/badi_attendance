@@ -1,0 +1,10 @@
+[Unit]
+Description=Archive the pool lane occupancy plans (Sportamt PDFs)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/data
+
+[Service]
+Type=oneshot
+User=pi
+ExecStart=/usr/bin/python3 -I /home/pi/rc/badi_attendance/scripts/fetch_plans.py

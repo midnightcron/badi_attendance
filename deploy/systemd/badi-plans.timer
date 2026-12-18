@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly check for new pool lane plans (holiday plans are online for 1-2 weeks)
+
+[Timer]
+OnCalendar=Mon *-*-* 05:37:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
