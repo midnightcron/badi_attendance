@@ -70,3 +70,6 @@ SELECT pg_reload_conf();
 -- (public hours per location and weekday, dow 0 = Monday) and occupancy_daily (one
 -- row per Zurich day and location, over public opening hours). Note the counter also
 -- counts club training outside public hours (e.g. Oerlikon Mon/Tue/Thu 20-22).
+-- calendar_days (Zurich school and public holidays) and forecast_slots (p25, median,
+-- p75 per location, day kind, weekday and 15-min slot from the last 8 matching days)
+-- are also maintained nightly by the exporter (rollups.refresh_forecast).

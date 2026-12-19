@@ -125,9 +125,10 @@ async def refresh_rollups(backfill: bool = False) -> int:
         first = (await conn.fetchval("SELECT min(ts) FROM occupancy")).astimezone(_TZ).date() \
             if backfill else today - timedelta(days=7)
         rows = await rollups.refresh_daily(conn, first, today - timedelta(days=1))
+        slots = await rollups.refresh_forecast(conn, today)
     finally:
         await conn.close()
-    log.info(f"Daily rollup: {rows} rows from {first}")
+    log.info(f"Daily rollup: {rows} rows from {first}; forecast: {slots} slots")
     return rows
 
 
