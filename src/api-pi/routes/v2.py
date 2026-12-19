@@ -83,6 +83,14 @@ async def _build(pool, location: str, now: datetime) -> dict:
         "WHERE location = $1", location)}
     club_rate = await pool.fetchval(
         "SELECT value FROM estimate_params WHERE key = 'club_per_unit'") or CLUB_PER_UNIT_DEFAULT
+    sizes = {(r["pool"], r["basin"], r["label"]): r["per_unit"] for r in await pool.fetch(
+        "SELECT pool, basin, label, per_unit FROM club_sizes WHERE pool IN ($1, '*')", location)}
+
+    def size_of(basin: str, label: str) -> float:
+        for key in ((location, basin, label), (location, "*", label), ("*", "*", label)):
+            if key in sizes:
+                return sizes[key]
+        return club_rate
 
     plans = [pm.PlanRef(r["id"], r["basin"], r["kind"], r["valid_from"], r["valid_to"],
                         r["lanes"]) for r in await pool.fetch(
@@ -95,7 +103,8 @@ async def _build(pool, location: str, now: datetime) -> dict:
             "SELECT c.plan_id, c.dow, c.slot_min, c.lane, c.code, l.label "
             "FROM lane_plan_cells c LEFT JOIN lane_plan_legend l USING (plan_id, code) "
             "WHERE c.plan_id = ANY($1)", plan_ids):
-        cat = "public" if r["code"] == 1 else "school" if pm.is_school(r["label"]) else "club"
+        cat = ("public" if r["code"] == 1 else "school" if pm.is_school(r["label"])
+               else f"club:{r['label'] or r['code']}")
         cells[(r["plan_id"], r["dow"], r["slot_min"], r["lane"])] = cat
 
     # Today: live readings, 15-min actuals and classes detected so far
@@ -132,9 +141,10 @@ async def _build(pool, location: str, now: datetime) -> dict:
             if f is None:
                 continue
             n_days = f["n_days"] if n_days is None else min(n_days, f["n_days"])
-            lanes = pm.lanes_at(day_plans[d], cells, d.weekday(), sm, school is not None)
+            lanes = pm.lanes_at(day_plans[d], cells, d.weekday(), sm, school is not None,
+                                size_of)
             classes = float(f["classes"] or 0)
-            free, per_lane = pm.free_swimmers(f["median"], classes, lanes, club_rate)
+            free, per_lane = pm.free_swimmers(f["median"], classes, lanes)
             row = {
                 "slot_min": sm, "t": _hhmm(sm),
                 "p25": _r(f["p25"]), "median": _r(f["median"]), "p75": _r(f["p75"]),
@@ -162,10 +172,10 @@ async def _build(pool, location: str, now: datetime) -> dict:
                        if now - timedelta(minutes=17) <= r["ts"] <= now - timedelta(minutes=13)])
     slot_now = next((r for r in today_rows if r["slot_min"] <= now_min < r["slot_min"] + 15), None)
     lanes_now = pm.lanes_at(day_plans[today], cells, today.weekday(), now_min,
-                            today_meta["school_holiday"] is not None) if is_open else None
+                            today_meta["school_holiday"] is not None, size_of) if is_open else None
     live_classes = classes_live(now) if is_open else []
     free_now, per_lane_now = pm.free_swimmers(
-        count if is_open else None, sum(c["size"] for c in live_classes), lanes_now, club_rate)
+        count if is_open else None, sum(c["size"] for c in live_classes), lanes_now)
     now_block = {
         "time": now.strftime("%H:%M"), "is_open": is_open, "open_h": open_h, "close_h": close_h,
         "count": _r(count) if is_open else None,
@@ -178,6 +188,7 @@ async def _build(pool, location: str, now: datetime) -> dict:
         "public_lanes": lanes_now.public if lanes_now else None,
         "lanes_total": lanes_now.total if lanes_now else None,
         "club_lanes": lanes_now.club_lanes if lanes_now else None,
+        "club_people": _r(lanes_now.club_people) if lanes_now else None,
         "school_lanes": lanes_now.school_lanes if lanes_now else None,
     }
 

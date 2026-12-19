@@ -32,31 +32,37 @@ def test_temporary_plan_overrides_regular():
 
 
 def _example_plan():
-    """8 lanes: 4 public, 2 school, 2 club; kids pool half club."""
+    """8 lanes: 4 public, 2 school, 2 club (a squad and a course); kids pool half club."""
     main = pm.PlanRef(1, "Schwimmerbecken", "regular", date(2026, 1, 1), None, 8)
     kids = pm.PlanRef(2, "Nichtschwimmer", "regular", date(2026, 1, 1), None, 2)
-    cats = ["public"] * 4 + ["school"] * 2 + ["club"] * 2
+    cats = ["public"] * 4 + ["school"] * 2 + ["club:Limmat-Sharks", "club:Swimatic"]
     cells = {(1, 0, 600, i): c for i, c in enumerate(cats)}
-    cells.update({(2, 0, 600, 0): "club", (2, 0, 600, 1): "public"})
+    cells.update({(2, 0, 600, 0): "club:ASVZ", (2, 0, 600, 1): "public"})
     return {"Schwimmerbecken": main, "Nichtschwimmer": kids}, cells
+
+
+def _size_of(basin, label):
+    return {"Swimatic": 9.0, "ASVZ": 6.5}.get(label, 4.0)
 
 
 def test_lanes_school_day_vs_holiday():
     plans, cells = _example_plan()
-    term = pm.lanes_at(plans, cells, 0, 615, school_holiday=False)
+    term = pm.lanes_at(plans, cells, 0, 615, school_holiday=False, size_of=_size_of)
     assert (term.public, term.total, term.club_units, term.school_units) == (4, 8, 3, 2)
+    assert (term.club_lanes, term.school_lanes) == (2, 2)
+    assert term.club_people == 4.0 + 9.0 + 6.5
     hol = pm.lanes_at(plans, cells, 0, 615, school_holiday=True)
     assert (hol.public, hol.school_units) == (6, 0)
     assert pm.lanes_at(plans, cells, 0, 700, school_holiday=False) is None
 
 
 def test_free_swimmers_robins_example():
-    """100 people: a class of 20 and 2 club lanes leave far fewer per public lane
+    """100 people: a class of 20 and two club lanes of 4 leave far fewer per public lane
     than the raw count suggests."""
-    lanes = pm.Lanes(public=6, total=8, club_units=2, school_units=0)
-    free, per_lane = pm.free_swimmers(100, 20, lanes, club_per_unit=4)
+    lanes = pm.Lanes(public=6, total=8, club_units=2, school_units=0, club_people=8.0)
+    free, per_lane = pm.free_swimmers(100, 20, lanes)
     assert free == 72 and per_lane == 12
-    free, per_lane = pm.free_swimmers(100, 0, None, club_per_unit=4)
+    free, per_lane = pm.free_swimmers(100, 0, None)
     assert free == 100 and per_lane is None
 
 

@@ -132,11 +132,16 @@ async def refresh_rollups(backfill: bool = False) -> int:
         classes = await groups.refresh_classes(conn, first, today - timedelta(days=1))
         slots = await rollups.refresh_forecast(conn, today)
         club_rate = await groups.refresh_club_rate(conn, today)
+        try:                            # external API: never fail the nightly job on it
+            asvz = await groups.refresh_asvz(conn)
+        except Exception as e:
+            log.warning(f"ASVZ lessons not refreshed: {type(e).__name__}: {e}")
+            asvz = None
     finally:
         await conn.close()
     log.info(f"Daily rollup: {rows} rows from {first}; class arrivals: {classes}; "
              f"forecast: {slots} slots; club swimmers per lane: {club_rate}; "
-             f"lane plans added: {new_plans}")
+             f"lane plans added: {new_plans}; ASVZ lessons: {asvz}")
     return rows
 
 

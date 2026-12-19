@@ -5,7 +5,8 @@ per lane      = free swimmers / public lanes in the main basin
 
 - Classes: detected from the counter (groups.py in the exporter): live for today,
   the forecast's typical class people for other days.
-- Clubs: club_per_unit swimmers (calibrated nightly) per booked lane or basin half.
+- Clubs: people per booked lane or basin half from club_sizes where known (ASVZ from its
+  booking API, swim courses 8 + instructor), else the calibrated default.
 - Lane plans: on school holidays the school slots are treated as public (classes
   stop coming; the plans keep listing them).
 """
@@ -70,17 +71,19 @@ class Lanes:
     school_units: int    # booked by schools (0 on school holidays: treated as public)
     club_lanes: int = 0  # main basin only (for display)
     school_lanes: int = 0
+    club_people: float = 0.0   # estimated people on all club bookings
 
 
 def lanes_at(day_plans: dict[str, PlanRef], cells: dict, dow: int, slot_min: int,
-             school_holiday: bool) -> Lanes | None:
-    """Lane use in the plan row holding slot_min. cells: (plan_id, dow, row, lane) -> label
-    category ('public' | 'school' | 'club')."""
+             school_holiday: bool, size_of=None) -> Lanes | None:
+    """Lane use in the plan row holding slot_min. cells: (plan_id, dow, row, lane) ->
+    'public' | 'school' | 'club:<label>'. size_of(basin, label) -> people per unit."""
     main = day_plans.get(MAIN_BASIN)
     if not main:
         return None
     row = slot_min - slot_min % 30
     public = club = school = club_lanes = school_lanes = 0
+    people = 0.0
     seen = False
     for basin, plan in day_plans.items():
         for lane in range(plan.lanes):
@@ -99,18 +102,21 @@ def lanes_at(day_plans: dict[str, PlanRef], cells: dict, dow: int, slot_min: int
             else:
                 club += 1
                 club_lanes += in_main
+                if size_of:
+                    people += size_of(basin, cat.partition(":")[2])
     if not seen:
         return None
     return Lanes(public=public, total=main.lanes, club_units=club, school_units=school,
-                 club_lanes=club_lanes, school_lanes=school_lanes)
+                 club_lanes=club_lanes, school_lanes=school_lanes, club_people=people)
 
 
-def free_swimmers(count: float | None, classes: float, lanes: Lanes | None,
-                  club_per_unit: float) -> tuple[float | None, float | None]:
-    """(free swimmers, per public lane). Per lane is None without a plan or public lanes."""
+def free_swimmers(count: float | None, classes: float,
+                  lanes: Lanes | None) -> tuple[float | None, float | None]:
+    """(people not in classes or clubs, per public lane). Per lane is None without a plan
+    or public lanes."""
     if count is None:
         return None, None
-    clubs = club_per_unit * lanes.club_units if lanes else 0.0
+    clubs = lanes.club_people if lanes else 0.0
     free = max(count - classes - clubs, 0.0)
     if not lanes or lanes.public == 0:
         return free, None

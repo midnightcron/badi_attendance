@@ -159,7 +159,7 @@ function renderNow(n) {
   const held = [n.club_lanes ? `${n.club_lanes} club${n.club_lanes > 1 ? 's' : ''}` : '',
                 n.school_lanes ? `${n.school_lanes} school${n.school_lanes > 1 ? 's' : ''}` : '']
     .filter(Boolean).join(', ');
-  const clubs = held ? ` · ${held}` : '';
+  const clubs = held ? ` · ${held}${n.club_people ? ` (~${n.club_people} people in clubs and courses)` : ''}` : '';
   const perLane = n.per_lane != null
     ? `<span class="level" style="background: var(--l${levelOf(n.per_lane)})"></span><b>${levelName(n.per_lane)}</b>: ≈ ${Math.round(n.per_lane)} people per public lane`
     : '';
@@ -335,8 +335,9 @@ function renderFoot(m) {
     `a club, divided by the public lanes. It includes people changing, showering, warming up ` +
     `and in the small pools, so it is a crowding scale, not swimmers in the water per lane. ` +
     `School classes are detected when ${'≥'}12 people arrive within a minute (assumed to stay ` +
-    `${m.class_stay_min} min); clubs count ≈ ${m.club_per_unit} people per booked lane or basin ` +
-    `half, measured on the evenings when clubs have the whole Oerlikon pool. The forecast is ` +
+    `${m.class_stay_min} min). Club bookings count ASVZ lesson sizes from its booking system, ` +
+    `9 per swim course or kids' group (8 children and an instructor), and ≈ ${m.club_per_unit} per ` +
+    `lane or basin half for other clubs, measured when clubs have the whole Oerlikon pool. The forecast is ` +
     `the median and middle half of the last 8 comparable days (same weekday, school day or ` +
     `holiday). On school holidays school lanes count as public. ` +
     `<a href="/api/v2/pool?location=${LOC}">Data</a>`;
