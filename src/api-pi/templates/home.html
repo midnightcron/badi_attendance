@@ -104,7 +104,7 @@
     <div class="windows" id="windows"></div>
   </div>
 
-  <div class="label">Next 7 days · busyness per public lane</div>
+  <div class="label">Next 7 days · people per public lane</div>
   <div class="card">
     <div class="heat" id="heat"></div>
     <div class="scale" id="scale"></div>
@@ -156,9 +156,12 @@ function renderNow(n) {
   const classes = n.classes.length
     ? `School class${n.classes.length > 1 ? 'es' : ''} in the pool: ${n.classes.map(c => `~${c.size} since ${c.at}`).join(', ')}`
     : 'No school class detected';
-  const clubs = n.club_units ? ` · clubs on ${n.club_units}` : '';
+  const held = [n.club_lanes ? `${n.club_lanes} club${n.club_lanes > 1 ? 's' : ''}` : '',
+                n.school_lanes ? `${n.school_lanes} school${n.school_lanes > 1 ? 's' : ''}` : '']
+    .filter(Boolean).join(', ');
+  const clubs = held ? ` · ${held}` : '';
   const perLane = n.per_lane != null
-    ? `<span class="level" style="background: var(--l${levelOf(n.per_lane)})"></span><b>${levelName(n.per_lane)}</b>: ≈ ${Math.round(n.per_lane)} free swimmers per public lane`
+    ? `<span class="level" style="background: var(--l${levelOf(n.per_lane)})"></span><b>${levelName(n.per_lane)}</b>: ≈ ${Math.round(n.per_lane)} people per public lane`
     : '';
   el.innerHTML = `
     <div class="now-row"><span class="big">${n.count ?? '–'}</span><span class="unit">people now</span>${chip}</div>
@@ -293,7 +296,7 @@ function renderWeek(week) {
     b.classList.add('sel');
     const d = week[+b.dataset.d], c = d.hours.find(x => x.h === +b.dataset.h);
     const parts = [`<b>${esc(d.label)} ${d.day} · ${hh(c.h)}:00–${hh(c.h + 1)}:00</b>`,
-      c.per_lane != null ? `${levelName(c.per_lane)}, ≈ ${Math.round(c.per_lane)} free swimmers per public lane` : '',
+      c.per_lane != null ? `${levelName(c.per_lane)}, ≈ ${Math.round(c.per_lane)} people per public lane` : '',
       c.public_lanes != null ? `at least ${c.public_lanes} lanes public` : '',
       `~${c.people} people typical`, c.classes ? `school classes ~${c.classes}` : ''];
     document.getElementById('detail').innerHTML = parts.filter(Boolean).join(' · ');
@@ -328,11 +331,14 @@ function renderTrend(t) {
 
 function renderFoot(m) {
   document.getElementById('foot').innerHTML =
-    `Busyness is an estimate of free swimmers per public lane: the counter, minus school classes ` +
-    `(detected when ${'≥'}12 people arrive within a minute, assumed to stay ${m.class_stay_min} min), ` +
-    `minus ≈ ${m.club_per_unit} club swimmers per booked lane, divided by the public lanes in the ` +
-    `Sportamt lane plan. Youth squads and families in the small basins are not separated yet, so ` +
-    `read it as a relative scale. On school holidays school lanes count as public. ` +
+    `<b>People per public lane</b> is everyone in the building who is not in a school class or ` +
+    `a club, divided by the public lanes. It includes people changing, showering, warming up ` +
+    `and in the small pools, so it is a crowding scale, not swimmers in the water per lane. ` +
+    `School classes are detected when ${'≥'}12 people arrive within a minute (assumed to stay ` +
+    `${m.class_stay_min} min); clubs count ≈ ${m.club_per_unit} people per booked lane or basin ` +
+    `half, measured on the evenings when clubs have the whole Oerlikon pool. The forecast is ` +
+    `the median and middle half of the last 8 comparable days (same weekday, school day or ` +
+    `holiday). On school holidays school lanes count as public. ` +
     `<a href="/api/v2/pool?location=${LOC}">Data</a>`;
 }
 

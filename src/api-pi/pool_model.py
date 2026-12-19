@@ -66,8 +66,10 @@ def plans_on(plans: list[PlanRef], day: date) -> dict[str, PlanRef]:
 class Lanes:
     public: int          # public lanes in the main basin
     total: int           # lanes in the main basin
-    club_units: int      # lanes or basin halves booked by clubs, all basins
+    club_units: int      # lanes or basin halves booked by clubs, all basins (for the model)
     school_units: int    # booked by schools (0 on school holidays: treated as public)
+    club_lanes: int = 0  # main basin only (for display)
+    school_lanes: int = 0
 
 
 def lanes_at(day_plans: dict[str, PlanRef], cells: dict, dow: int, slot_min: int,
@@ -78,7 +80,7 @@ def lanes_at(day_plans: dict[str, PlanRef], cells: dict, dow: int, slot_min: int
     if not main:
         return None
     row = slot_min - slot_min % 30
-    public = club = school = 0
+    public = club = school = club_lanes = school_lanes = 0
     seen = False
     for basin, plan in day_plans.items():
         for lane in range(plan.lanes):
@@ -88,15 +90,19 @@ def lanes_at(day_plans: dict[str, PlanRef], cells: dict, dow: int, slot_min: int
             seen = True
             if cat == "school" and school_holiday:
                 cat = "public"
+            in_main = basin == MAIN_BASIN
             if cat == "public":
-                public += basin == MAIN_BASIN
+                public += in_main
             elif cat == "school":
                 school += 1
+                school_lanes += in_main
             else:
                 club += 1
+                club_lanes += in_main
     if not seen:
         return None
-    return Lanes(public=public, total=main.lanes, club_units=club, school_units=school)
+    return Lanes(public=public, total=main.lanes, club_units=club, school_units=school,
+                 club_lanes=club_lanes, school_lanes=school_lanes)
 
 
 def free_swimmers(count: float | None, classes: float, lanes: Lanes | None,

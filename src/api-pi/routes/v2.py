@@ -177,7 +177,8 @@ async def _build(pool, location: str, now: datetime) -> dict:
         "classes": live_classes, "free": _r(free_now), "per_lane": _r(per_lane_now, 1),
         "public_lanes": lanes_now.public if lanes_now else None,
         "lanes_total": lanes_now.total if lanes_now else None,
-        "club_units": lanes_now.club_units if lanes_now else None,
+        "club_lanes": lanes_now.club_lanes if lanes_now else None,
+        "school_lanes": lanes_now.school_lanes if lanes_now else None,
     }
 
     # Focus day: today while a full window still fits, else the next day
