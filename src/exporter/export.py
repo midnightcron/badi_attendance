@@ -126,9 +126,12 @@ async def refresh_rollups(backfill: bool = False) -> int:
             if backfill else today - timedelta(days=7)
         rows = await rollups.refresh_daily(conn, first, today - timedelta(days=1))
         slots = await rollups.refresh_forecast(conn, today)
+        import plans
+        new_plans = await plans.load_new(conn, os.getenv("PLANS_DIR", "/data/plans"))
     finally:
         await conn.close()
-    log.info(f"Daily rollup: {rows} rows from {first}; forecast: {slots} slots")
+    log.info(f"Daily rollup: {rows} rows from {first}; forecast: {slots} slots; "
+             f"lane plans added: {new_plans}")
     return rows
 
 

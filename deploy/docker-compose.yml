@@ -80,6 +80,7 @@ services:
         condition: service_healthy
     volumes:
       - /mnt/data/parquet:/data/parquet
+      - /mnt/data/belegungsplaene:/data/plans:ro   # lane plan archive (scripts/fetch_plans.py)
     environment:
       DATABASE_URL: postgresql://badi@postgres/badi
       PARQUET_DIR: /data/parquet
