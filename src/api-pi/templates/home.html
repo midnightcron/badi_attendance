@@ -2,306 +2,351 @@
 {% block title %}{{ label }}{% endblock %}
 {% block head %}
 <style>
-  .card { max-width: 480px; margin: 0 auto; padding: 20px 18px 40px; }
+  :root {
+    --surface: #0d1117; --card: #161b22; --line: #30363d;
+    --ink: #e6edf3; --ink-2: #b1bac4; --muted: #7d8590;
+    --accent: #58a6ff; --good: #3fb950; --bad: #f85149; --warn: #d29922;
+    --band: rgba(57,135,229,0.20); --median: #3987e5;
+    --l1: #184f95; --l2: #2a78d6; --l3: #5598e7; --l4: #86b6ef; --l5: #cde2fb;
+  }
+  body { background: var(--surface); }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
 
-  /* Header */
-  .h-row {
-    display: flex; align-items: baseline; justify-content: space-between;
-    margin: 0 0 8px;
-  }
-  h1 { font-size: 18px; font-weight: 600; margin: 0; }
-  .nowtime { font-size: 12px; color: #7d8590; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg a { padding: 6px 12px; font-size: 13px; color: var(--ink-2); }
+  .seg a.on { background: rgba(88,166,255,0.14); color: var(--accent); font-weight: 600; }
+  .seg a:hover { text-decoration: none; }
 
-  .status-pill {
-    display: flex; align-items: center; gap: 10px;
-    background: #161b22; border: 1px solid #30363d;
-    border-radius: 999px; padding: 8px 14px;
-    font-size: 14px; margin: 0 0 28px;
-  }
-  .dot { width: 8px; height: 8px; border-radius: 50%; }
-  .dot.open  { background: #3fb950; box-shadow: 0 0 6px #3fb95080; }
-  .dot.closed { background: #f85149; }
-  .status-pill .current { font-weight: 600; }
-  .status-pill .sep { color: #30363d; }
-  .status-pill .muted { color: #7d8590; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 14px 16px; margin: 12px 0 0; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+           color: var(--muted); font-weight: 600; margin: 26px 0 0; }
+  .sub { color: var(--muted); font-size: 13px; }
 
-  /* Section header */
-  .section-title {
-    font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;
-    color: #7d8590; margin: 28px 0 12px; font-weight: 600;
-  }
-  .section-title:first-child { margin-top: 0; }
+  /* Now */
+  .now-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .big { font-size: 44px; font-weight: 700; line-height: 1; }
+  .unit { color: var(--ink-2); font-size: 15px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
+          border-radius: 999px; padding: 3px 10px; border: 1px solid var(--line); }
+  .chip.quieter { color: var(--good); border-color: rgba(63,185,80,.45); }
+  .chip.busier { color: var(--bad); border-color: rgba(248,81,73,.45); }
+  .chip.usual { color: var(--ink-2); }
+  .facts { margin: 12px 0 0; display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+  .facts b { color: var(--ink); font-weight: 600; }
+  .level { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+           margin-right: 6px; vertical-align: -1px; }
 
-  /* Big chart for today */
-  .chart-wrap {
-    background: #161b22; border: 1px solid #30363d; border-radius: 12px;
-    padding: 14px 8px 8px; margin: 0 0 14px;
-    height: 220px;
-  }
-  #today-chart { width: 100%; height: 100%; }
+  /* Day chart */
+  .chart { position: relative; height: 210px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted);
+            margin: 8px 0 0; }
+  .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; margin-right: 5px;
+              vertical-align: 3px; }
+  .legend i.band { height: 8px; border: 0; background: var(--band); vertical-align: 0; }
+  .legend i.wn { height: 8px; border: 0; background: rgba(63,185,80,.22); vertical-align: 0; }
+  .windows { display: grid; gap: 8px; margin: 12px 0 0; }
+  .win { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+         border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .win .when { font-size: 17px; font-weight: 600; color: var(--ink); }
+  .win .what { font-size: 13px; color: var(--ink-2); text-align: right; }
+  .note { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--muted);
+          font-size: 14px; text-align: center; }
 
-  /* Best-time cards */
-  .best-row { display: flex; flex-direction: column; gap: 8px; }
-  .best-card {
-    background: #161b22; border: 1px solid #30363d; border-radius: 10px;
-    padding: 12px 14px;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .best-card .when {
-    font-size: 17px; font-weight: 600; color: #58a6ff;
-  }
-  .best-card .when .day {
-    color: #e6edf3; font-weight: 500; margin-right: 6px;
-  }
-  .best-card .count {
-    font-size: 13px; color: #7d8590;
-  }
-  .best-card.gold { border-color: rgba(63,185,80,0.4); background: rgba(63,185,80,0.06); }
-  .best-card.gold .when { color: #3fb950; }
+  /* Week heatmap */
+  .heat { display: grid; gap: 3px; font-size: 11px; }
+  .heat .row { display: grid; grid-template-columns: 54px repeat(16, 1fr); gap: 2px;
+               align-items: center; }
+  .heat .day { color: var(--ink-2); line-height: 1.15; }
+  .heat .day small { color: var(--muted); font-size: 10px; display: block; }
+  .heat .hrs span { color: var(--muted); text-align: center; font-size: 10px; }
+  .cell { height: 22px; border-radius: 3px; border: 0; padding: 0; cursor: pointer;
+          background: transparent; }
+  .cell.closed { cursor: default; }
+  .cell.past { opacity: .3; }
+  .cell.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .cell.l1 { background: var(--l1); } .cell.l2 { background: var(--l2); }
+  .cell.l3 { background: var(--l3); } .cell.l4 { background: var(--l4); }
+  .cell.l5 { background: var(--l5); }
+  .cell.l0 { background: repeating-linear-gradient(45deg, #30363d 0 3px, transparent 3px 6px); }
+  .scale { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted);
+           margin: 10px 0 0; }
+  .detail { min-height: 40px; font-size: 13px; color: var(--ink-2); margin: 10px 0 0; }
 
-  .closed-note {
-    text-align: center; color: #7d8590; font-size: 14px;
-    padding: 20px 12px; border: 1px dashed #30363d; border-radius: 10px;
-  }
-
-  /* Pool switcher */
-  .nav { display: flex; gap: 10px; margin: 28px 0 0; }
-  .nav a {
-    flex: 1; padding: 11px 14px;
-    border: 1px solid #30363d; border-radius: 8px;
-    text-align: center; font-size: 14px; font-weight: 500;
-    color: #e6edf3;
-  }
-  .nav a.active {
-    background: rgba(88,166,255,0.12);
-    border-color: #58a6ff; color: #58a6ff;
-  }
-  .footer {
-    margin: 22px 0 0; text-align: center; font-size: 11px; color: #7d8590;
-  }
-  .footer a { color: #7d8590; }
+  .foot { color: var(--muted); font-size: 12px; margin: 28px 0 0; line-height: 1.55; }
+  .foot a { color: var(--muted); text-decoration: underline; }
 </style>
 {% endblock %}
 {% block body %}
-<div class="card"
-     hx-get="/api/v2/status?location={{ location }}"
-     hx-trigger="load, every 60s"
-     hx-swap="none"
-     hx-on::after-request="updateStatus(event.detail.xhr)">
-
-  <div class="h-row">
-    <h1>🏊 {{ label }}</h1>
-    <span class="nowtime" id="nowtime">—</span>
+<div class="wrap">
+  <div class="top">
+    <h1>{{ label }}</h1>
+    <nav class="seg">
+      <a href="/pool/oerlikon" class="{% if location == 'oerlikon' %}on{% endif %}">Oerlikon</a>
+      <a href="/pool/city" class="{% if location == 'city' %}on{% endif %}">City</a>
+    </nav>
   </div>
 
-  <div class="status-pill">
-    <span class="dot" id="dot"></span>
-    <span><span class="current" id="current">—</span> <span class="muted">people now</span></span>
-    <span class="sep">·</span>
-    <span class="muted" id="open-info">—</span>
+  <div class="card" id="now"><div class="sub">loading…</div></div>
+
+  <div class="label" id="focus-title">Today</div>
+  <div class="card">
+    <div class="sub" id="focus-sub"></div>
+    <div class="chart"><canvas id="day-chart" aria-label="People in the pool over the day"></canvas></div>
+    <div class="legend">
+      <span><i style="border-color: var(--ink)"></i>today</span>
+      <span><i style="border-color: var(--median); border-top-style: dashed"></i>typical</span>
+      <span><i class="band"></i>usual range</span>
+      <span><i class="wn"></i>best windows</span>
+    </div>
+    <div class="windows" id="windows"></div>
   </div>
 
-  <h2 class="section-title">Best time today</h2>
-
-  <div class="chart-wrap"><canvas id="today-chart"></canvas></div>
-
-  <div class="best-row" id="today-best">
-    <div class="closed-note">loading…</div>
+  <div class="label">Next 7 days · busyness per public lane</div>
+  <div class="card">
+    <div class="heat" id="heat"></div>
+    <div class="scale" id="scale"></div>
+    <div class="detail" id="detail">Tap an hour for details.</div>
   </div>
 
-  <h2 class="section-title">Quietest in the next 7 days</h2>
-
-  <div class="best-row" id="week-best">
-    <div class="closed-note">loading…</div>
+  <div class="label">Trend · weekly average while open</div>
+  <div class="card">
+    <div class="chart" style="height: 170px"><canvas id="trend-chart" aria-label="Weekly average and peak"></canvas></div>
+    <div class="legend">
+      <span><i style="border-color: var(--median)"></i>average</span>
+      <span><i style="border-color: var(--muted)"></i>daily peak</span>
+    </div>
   </div>
 
-  <div class="nav">
-    <a href="/pool/oerlikon" class="{% if location == 'oerlikon' %}active{% endif %}">Oerlikon</a>
-    <a href="/pool/city" class="{% if location == 'city' %}active{% endif %}">City</a>
-  </div>
-
+  <p class="foot" id="foot"></p>
 </div>
 
 <script>
-let todayChart = null;
+const LOC = {{ location | tojson }};
+const LEVELS = [   // free swimmers per public lane
+  { max: 6, name: 'quiet' }, { max: 10, name: 'moderate' }, { max: 15, name: 'busy' },
+  { max: 22, name: 'very busy' }, { max: Infinity, name: 'packed' },
+];
+const levelOf = v => v == null ? 0 : LEVELS.findIndex(l => v <= l.max) + 1;
+const levelName = v => v == null ? 'no lane plan' : LEVELS[levelOf(v) - 1].name;
+const hh = h => String(h).padStart(2, '0');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let dayChart = null, trendChart = null, DATA = null;
 
-function renderTodayChart(pattern, todayBest, nowSlot) {
-  const labels = pattern.map(p => p.t);
-  const typical = pattern.map(p => p.typical);
-  const actual = pattern.map(p => p.actual);
+function lanesText(o) {
+  if (o.public_lanes == null) return '';
+  return `<b>${o.public_lanes} of ${o.lanes_total}</b> lanes public`;
+}
 
-  // build a backgroundColor array for the bar overlay marking best windows
-  const bestSlots = new Set();
-  todayBest.forEach(w => {
-    bestSlots.add(w.t_start);
-    // also the second 15-min slot
-    const [h, m] = w.t_start.split(':').map(Number);
-    const nextMin = h * 60 + m + 15;
-    bestSlots.add(`${String(Math.floor(nextMin/60)).padStart(2,'0')}:${String(nextMin%60).padStart(2,'0')}`);
-  });
+function renderNow(n) {
+  const el = document.getElementById('now');
+  if (!n.is_open) {
+    el.innerHTML = `<div class="now-row"><span class="big" style="font-size:28px">Closed</span>
+      <span class="unit">opens ${hh(n.open_h)}:00</span></div>`;
+    return;
+  }
+  const t = n.typical;
+  const chip = n.verdict ? `<span class="chip ${n.verdict}">${
+    {quieter: 'quieter than usual', busier: 'busier than usual', usual: 'about usual'}[n.verdict]}</span>` : '';
+  const d = n.delta_15;
+  const trend = d == null ? '' : Math.abs(d) < 5 ? 'steady over the last 15 min'
+    : d > 0 ? `↑ ${d} in the last 15 min` : `↓ ${-d} in the last 15 min`;
+  const classes = n.classes.length
+    ? `School class${n.classes.length > 1 ? 'es' : ''} in the pool: ${n.classes.map(c => `~${c.size} since ${c.at}`).join(', ')}`
+    : 'No school class detected';
+  const clubs = n.club_units ? ` · clubs on ${n.club_units}` : '';
+  const perLane = n.per_lane != null
+    ? `<span class="level" style="background: var(--l${levelOf(n.per_lane)})"></span><b>${levelName(n.per_lane)}</b>: ≈ ${Math.round(n.per_lane)} free swimmers per public lane`
+    : '';
+  el.innerHTML = `
+    <div class="now-row"><span class="big">${n.count ?? '–'}</span><span class="unit">people now</span>${chip}</div>
+    <div class="facts">
+      ${t ? `<div>Usual at ${n.time}: ${t.p25}–${t.p75} · ${trend}</div>` : `<div>${trend}</div>`}
+      ${n.public_lanes != null ? `<div>${lanesText(n)}${clubs}</div>` : ''}
+      <div>${classes}</div>
+      ${perLane ? `<div>${perLane}</div>` : ''}
+    </div>`;
+}
 
-  // overlay dataset: only show bars at best-window slots, height = typical
-  const overlay = pattern.map(p =>
-    bestSlots.has(p.t) ? p.typical : null
-  );
+const windowShade = {
+  id: 'windowShade',
+  beforeDatasetsDraw(chart, args, opts) {
+    const { ctx, chartArea: a, scales: { x } } = chart;
+    ctx.save();
+    ctx.fillStyle = 'rgba(63,185,80,0.16)';
+    (opts.windows || []).forEach(w => {
+      const i0 = opts.labels.indexOf(w.start), i1 = opts.labels.indexOf(w.end);
+      const x0 = x.getPixelForValue(i0), x1 = i1 >= 0 ? x.getPixelForValue(i1) : a.right;
+      ctx.fillRect(x0, a.top, x1 - x0, a.bottom - a.top);
+    });
+    if (opts.nowIdx >= 0) {
+      const px = x.getPixelForValue(opts.nowIdx);
+      ctx.strokeStyle = 'rgba(230,237,243,0.45)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
+    }
+    ctx.restore();
+  },
+};
 
-  // now-marker dataset: a single point at the current slot
-  const nowIdx = pattern.findIndex(p => {
-    const [h, m] = p.t.split(':').map(Number);
-    return h * 60 + m === nowSlot;
-  });
-  const nowMarker = pattern.map((_, i) => i === nowIdx ? Math.max(...typical) * 1.05 : null);
+function renderFocus(f) {
+  const bits = [`${f.dow} ${f.date.slice(8)}.${f.date.slice(5, 7)}.`, `open ${hh(f.open_h)}–${hh(f.close_h)}`];
+  if (f.special_hours) bits.push('holiday hours');
+  if (f.public_holiday) bits.push(f.public_holiday);
+  else if (f.school_holiday) bits.push(f.school_holiday);
+  if (f.kind !== 'school_day' && f.n_days != null && f.n_days < 5)
+    bits.push(`forecast from only ${f.n_days} similar days`);
+  document.getElementById('focus-title').textContent = f.label;
+  document.getElementById('focus-sub').textContent = bits.join(' · ');
 
+  const s = f.slots, labels = s.map(r => r.t);
   const data = {
     labels,
     datasets: [
-      {
-        type: 'bar',
-        label: 'best window',
-        data: overlay,
-        backgroundColor: 'rgba(63,185,80,0.30)',
-        borderColor: 'transparent',
-        barPercentage: 1.0,
-        categoryPercentage: 1.0,
-        order: 3,
-      },
-      {
-        type: 'line',
-        label: 'typical',
-        data: typical,
-        borderColor: '#58a6ff',
-        backgroundColor: 'rgba(88,166,255,0.10)',
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
-        borderWidth: 2,
-        order: 2,
-      },
-      {
-        type: 'line',
-        label: 'today',
-        data: actual,
-        borderColor: '#e6edf3',
-        backgroundColor: 'transparent',
-        fill: false,
-        tension: 0.2,
-        pointRadius: 0,
-        borderWidth: 2,
-        spanGaps: false,
-        order: 1,
-      },
-      {
-        type: 'bar',
-        label: 'now',
-        data: nowMarker,
-        backgroundColor: 'rgba(248,81,73,0.80)',
-        borderColor: 'transparent',
-        barPercentage: 0.08,
-        categoryPercentage: 1.0,
-        order: 0,
-      },
+      { label: 'p25', data: s.map(r => r.p25), borderWidth: 0, pointRadius: 0, fill: false },
+      { label: 'usual range', data: s.map(r => r.p75), borderWidth: 0, pointRadius: 0,
+        backgroundColor: 'rgba(57,135,229,0.20)', fill: '-1' },
+      { label: 'typical', data: s.map(r => r.median), borderColor: '#3987e5', borderDash: [5, 4],
+        borderWidth: 2, pointRadius: 0, tension: 0.3 },
+      { label: 'today', data: s.map(r => r.actual ?? null), borderColor: '#e6edf3', borderWidth: 2,
+        pointRadius: 0, tension: 0.2, spanGaps: false },
     ],
   };
-
+  const nowIdx = f.now_slot != null ? labels.indexOf(hh(Math.floor(f.now_slot / 60)) + ':' + hh(f.now_slot % 60)) : -1;
   const opts = {
-    responsive: true,
-    maintainAspectRatio: false,
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: { display: false },
+      windowShade: { windows: f.windows, labels, nowIdx },
       tooltip: {
-        filter: i => i.dataset.label === 'typical' || i.dataset.label === 'today',
+        filter: i => i.dataset.label !== 'p25',
         callbacks: {
-          label: (ctx) => {
-            if (ctx.parsed.y == null) return null;
-            return `${ctx.dataset.label}: ${Math.round(ctx.parsed.y)} people`;
+          title: items => {
+            const r = s[items[0].dataIndex];
+            return `${r.t}${r.public_lanes != null ? ` · ${r.public_lanes}/${r.lanes_total} lanes public` : ''}`;
+          },
+          label: c => {
+            const r = s[c.dataIndex];
+            if (c.dataset.label === 'usual range') return `usual: ${r.p25}–${r.p75}`;
+            if (c.parsed.y == null) return null;
+            return `${c.dataset.label}: ${Math.round(c.parsed.y)} people`;
+          },
+          afterBody: items => {
+            const r = s[items[0].dataIndex];
+            const out = [];
+            if (r.classes) out.push(`school classes: ~${r.classes}`);
+            if (r.per_lane != null) out.push(`≈ ${Math.round(r.per_lane)} per public lane (${levelName(r.per_lane)})`);
+            return out;
           },
         },
       },
     },
     scales: {
-      x: {
-        ticks: {
-          color: '#7d8590', font: { size: 10 },
-          autoSkip: true, maxTicksLimit: 8,
-          callback: function(val) {
-            const lbl = this.getLabelForValue(val);
-            return lbl.endsWith(':00') ? lbl : '';
-          },
-        },
-        grid: { color: 'rgba(48,54,61,0.4)' },
-      },
-      y: {
-        beginAtZero: true,
-        ticks: { color: '#7d8590', font: { size: 10 } },
-        grid: { color: 'rgba(48,54,61,0.4)' },
-      },
+      x: { ticks: { color: '#7d8590', font: { size: 10 }, autoSkip: false, maxRotation: 0,
+                    callback(v) { const l = this.getLabelForValue(v); return l.endsWith(':00') && +l.slice(0, 2) % 2 === 0 ? l.slice(0, 2) : ''; } },
+           grid: { display: false } },
+      y: { beginAtZero: true, ticks: { color: '#7d8590', font: { size: 10 }, maxTicksLimit: 5 },
+           grid: { color: 'rgba(48,54,61,0.5)' }, border: { display: false } },
     },
-    animation: false,
   };
+  if (dayChart) { dayChart.data = data; dayChart.options = opts; dayChart.update('none'); }
+  else dayChart = new Chart(document.getElementById('day-chart'), { type: 'line', data, options: opts, plugins: [windowShade] });
 
-  if (todayChart) {
-    todayChart.data = data;
-    todayChart.options = opts;
-    todayChart.update('none');
-  } else if (window.Chart) {
-    const ctx = document.getElementById('today-chart').getContext('2d');
-    todayChart = new Chart(ctx, { type: 'bar', data, options: opts });
+  const wEl = document.getElementById('windows');
+  if (!f.windows.length) {
+    wEl.innerHTML = `<div class="note">No full hour left before closing.</div>`;
+    return;
   }
+  wEl.innerHTML = f.windows.map(w => `
+    <div class="win">
+      <div class="when">${w.start}–${w.end}</div>
+      <div class="what">${w.per_lane != null
+        ? `<span class="level" style="background: var(--l${levelOf(w.per_lane)})"></span>${levelName(w.per_lane)} · ≈ ${Math.round(w.per_lane)}/lane<br>${w.public_lanes} of ${w.lanes_total} lanes · ~${w.people} people`
+        : `~${w.people} people`}</div>
+    </div>`).join('');
 }
 
-function bestCardHTML(items, rank0Gold) {
-  if (!items || items.length === 0) {
-    return '<div class="closed-note">Pool closes soon — no upcoming windows.</div>';
-  }
-  return items.map((w, i) => {
-    const cls = (rank0Gold && i === 0) ? 'best-card gold' : 'best-card';
-    const day = w.day_name ? `<span class="day">${w.day_name}</span>` : '';
-    return `
-      <div class="${cls}">
-        <div class="when">${day}${w.t_start}<span style="opacity:.5;font-weight:400">–${w.t_end}</span></div>
-        <div class="count">≈ ${Math.round(w.avg)} people</div>
-      </div>`;
-  }).join('');
+function renderWeek(week) {
+  const minH = Math.min(...week.map(d => d.open_h)), maxH = Math.max(...week.map(d => d.close_h));
+  const cols = maxH - minH;
+  const tmpl = `54px repeat(${cols}, 1fr)`;
+  let html = `<div class="row hrs" style="grid-template-columns:${tmpl}"><span></span>${
+    Array.from({ length: cols }, (_, i) => `<span>${(minH + i) % 3 === 0 ? minH + i : ''}</span>`).join('')}</div>`;
+  week.forEach((d, di) => {
+    const flag = d.public_holiday ? '★' : d.special_hours ? '•' : '';
+    html += `<div class="row" style="grid-template-columns:${tmpl}">
+      <div class="day">${d.label} ${d.day}${flag}<small>${d.special_hours || d.close_h !== 22 ? `${d.open_h}–${d.close_h}` : (d.school_holiday ? 'holidays' : '')}</small></div>`;
+    for (let h = minH; h < maxH; h++) {
+      const c = d.hours.find(x => x.h === h);
+      if (!c) { html += `<button class="cell closed" disabled aria-label="closed"></button>`; continue; }
+      html += `<button class="cell l${levelOf(c.per_lane)}${c.past ? ' past' : ''}" data-d="${di}" data-h="${h}"
+        aria-label="${esc(d.label)} ${h}:00 ${levelName(c.per_lane)}"></button>`;
+    }
+    html += `</div>`;
+  });
+  const el = document.getElementById('heat');
+  el.innerHTML = html;
+  el.querySelectorAll('.cell[data-d]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('.cell.sel').forEach(x => x.classList.remove('sel'));
+    b.classList.add('sel');
+    const d = week[+b.dataset.d], c = d.hours.find(x => x.h === +b.dataset.h);
+    const parts = [`<b>${esc(d.label)} ${d.day} · ${hh(c.h)}:00–${hh(c.h + 1)}:00</b>`,
+      c.per_lane != null ? `${levelName(c.per_lane)}, ≈ ${Math.round(c.per_lane)} free swimmers per public lane` : '',
+      c.public_lanes != null ? `at least ${c.public_lanes} lanes public` : '',
+      `~${c.people} people typical`, c.classes ? `school classes ~${c.classes}` : ''];
+    document.getElementById('detail').innerHTML = parts.filter(Boolean).join(' · ');
+  }));
+  document.getElementById('scale').innerHTML = LEVELS.map((l, i) =>
+    `<span><span class="level" style="background: var(--l${i + 1})"></span>${l.name}${
+      l.max !== Infinity ? ` ≤${l.max}` : ''}</span>`).join('') +
+    `<span>★ public holiday · • holiday hours</span>`;
 }
 
-function updateStatus(xhr) {
-  if (!xhr || xhr.status !== 200) return;
-  let d;
-  try { d = JSON.parse(xhr.responseText); } catch (e) { return; }
-
-  document.getElementById('nowtime').textContent = `${d.now}`;
-  document.getElementById('current').textContent =
-    d.current != null ? Math.round(d.current) : '—';
-
-  const dot = document.getElementById('dot');
-  const info = document.getElementById('open-info');
-  if (d.status.is_open) {
-    dot.className = 'dot open';
-    info.textContent = `open until ${d.status.close_h}:00`;
-  } else {
-    dot.className = 'dot closed';
-    info.textContent = `closed · opens ${String(d.status.open_h).padStart(2,'0')}:00`;
-  }
-
-  // Today best card list — show whenever there are upcoming windows today,
-  // regardless of whether the pool is open right now.
-  const hasUpcoming = d.today_best && d.today_best.length > 0;
-  const chartWrap = document.querySelector('.chart-wrap');
-  if (hasUpcoming) {
-    document.getElementById('today-best').innerHTML = bestCardHTML(d.today_best, true);
-    chartWrap.style.display = '';
-  } else {
-    document.getElementById('today-best').innerHTML =
-      '<div class="closed-note">No upcoming windows today — see below.</div>';
-    chartWrap.style.display = 'none';
-  }
-
-  // Week best card list (always show; excludes today on purpose)
-  document.getElementById('week-best').innerHTML = bestCardHTML(d.week_best, true);
-
-  if (hasUpcoming && d.today_pattern && d.today_pattern.length) {
-    renderTodayChart(d.today_pattern, d.today_best || [], d.now_slot_min);
-  }
+function renderTrend(t) {
+  const labels = t.map(r => { const d = new Date(r.week); return `${d.getDate()}.${d.getMonth() + 1}.`; });
+  const data = { labels, datasets: [
+    { label: 'average', data: t.map(r => r.mean), borderColor: '#3987e5', borderWidth: 2, pointRadius: 0, tension: 0.3 },
+    { label: 'daily peak', data: t.map(r => r.peak), borderColor: '#7d8590', borderWidth: 2, pointRadius: 0, tension: 0.3 },
+  ]};
+  const opts = {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { display: false }, tooltip: { callbacks: {
+      title: items => `week of ${labels[items[0].dataIndex]} (${t[items[0].dataIndex].days} days)`,
+      label: c => `${c.dataset.label}: ${Math.round(c.parsed.y)} people` } } },
+    scales: {
+      x: { ticks: { color: '#7d8590', font: { size: 10 }, maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } },
+      y: { beginAtZero: true, ticks: { color: '#7d8590', font: { size: 10 }, maxTicksLimit: 4 },
+           grid: { color: 'rgba(48,54,61,0.5)' }, border: { display: false } },
+    },
+  };
+  if (trendChart) { trendChart.data = data; trendChart.update('none'); }
+  else trendChart = new Chart(document.getElementById('trend-chart'), { type: 'line', data, options: opts });
 }
+
+function renderFoot(m) {
+  document.getElementById('foot').innerHTML =
+    `Busyness is an estimate of free swimmers per public lane: the counter, minus school classes ` +
+    `(detected when ${'≥'}12 people arrive within a minute, assumed to stay ${m.class_stay_min} min), ` +
+    `minus ≈ ${m.club_per_unit} club swimmers per booked lane, divided by the public lanes in the ` +
+    `Sportamt lane plan. Youth squads and families in the small basins are not separated yet, so ` +
+    `read it as a relative scale. On school holidays school lanes count as public. ` +
+    `<a href="/api/v2/pool?location=${LOC}">Data</a>`;
+}
+
+async function load() {
+  try {
+    const r = await fetch(`/api/v2/pool?location=${LOC}`);
+    if (!r.ok) return;
+    DATA = await r.json();
+  } catch (e) { return; }
+  renderNow(DATA.now);
+  renderWeek(DATA.week);
+  renderFoot(DATA.model);
+  if (window.Chart) { renderFocus(DATA.focus); renderTrend(DATA.trends); }
+}
+window.addEventListener('load', () => { load(); setInterval(load, 60000); });
 </script>
 {% endblock %}
