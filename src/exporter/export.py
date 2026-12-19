@@ -125,12 +125,17 @@ async def refresh_rollups(backfill: bool = False) -> int:
         first = (await conn.fetchval("SELECT min(ts) FROM occupancy")).astimezone(_TZ).date() \
             if backfill else today - timedelta(days=7)
         rows = await rollups.refresh_daily(conn, first, today - timedelta(days=1))
-        slots = await rollups.refresh_forecast(conn, today)
-        import plans
+        import plans                    # first: creates special_hours, which groups reads
         new_plans = await plans.load_new(conn, os.getenv("PLANS_DIR", "/data/plans"))
+        import groups
+        await groups.ensure_schema(conn)
+        classes = await groups.refresh_classes(conn, first, today - timedelta(days=1))
+        slots = await rollups.refresh_forecast(conn, today)
+        club_rate = await groups.refresh_club_rate(conn, today)
     finally:
         await conn.close()
-    log.info(f"Daily rollup: {rows} rows from {first}; forecast: {slots} slots; "
+    log.info(f"Daily rollup: {rows} rows from {first}; class arrivals: {classes}; "
+             f"forecast: {slots} slots; club swimmers per lane: {club_rate}; "
              f"lane plans added: {new_plans}")
     return rows
 

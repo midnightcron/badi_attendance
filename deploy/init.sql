@@ -73,3 +73,7 @@ SELECT pg_reload_conf();
 -- calendar_days (Zurich school and public holidays) and forecast_slots (p25, median,
 -- p75 per location, day kind, weekday and 15-min slot from the last 8 matching days)
 -- are also maintained nightly by the exporter (rollups.refresh_forecast).
+-- Lane plans (src/exporter/plans.py): lane_plans, lane_plan_cells, lane_plan_legend, and
+-- special_hours (holiday opening hours), parsed from the archived Sportamt PDFs.
+-- Groups (src/exporter/groups.py): detect_classes() (SQL function, also used live by the
+-- API), class_events (school class arrivals) and estimate_params (club swimmers per lane).

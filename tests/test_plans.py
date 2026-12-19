@@ -23,7 +23,8 @@ def test_oerlikon_swimmer_pool_cells():
 
 
 def test_two_basins_on_one_page():
-    basins = {p.basin: p for p in plans.parse(str(REF / "oerlikon-nichtschwimmer-sprungbecken.pdf"))}
+    nichtschwimmer = REF / "oerlikon-nichtschwimmer-sprungbecken.pdf"
+    basins = {p.basin: p for p in plans.parse(str(nichtschwimmer))}
     assert set(basins) == {"Nichtschwimmer", "Sprungbecken"}
     assert [basins["Nichtschwimmer"].cells.get((0, 480, ln)) for ln in range(2)] == [2, 1]
     assert [basins["Sprungbecken"].cells.get((0, 600, ln)) for ln in range(2)] == [20, 2]

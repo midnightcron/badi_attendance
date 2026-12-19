@@ -24,9 +24,10 @@ from pathlib import Path
 
 ARCHIVE = Path(os.environ.get("PLANS_ARCHIVE", "/mnt/data/belegungsplaene"))
 BASE = "https://www.stadt-zuerich.ch"
+_POOLS_PATH = "/de/stadtleben/sport-und-erholung/sport-und-badeanlagen/hallenbaeder"
 POOL_PAGES = {
-    "oerlikon": "/de/stadtleben/sport-und-erholung/sport-und-badeanlagen/hallenbaeder/oerlikon.html",
-    "city": "/de/stadtleben/sport-und-erholung/sport-und-badeanlagen/hallenbaeder/city.html",
+    "oerlikon": f"{_POOLS_PATH}/oerlikon.html",
+    "city": f"{_POOLS_PATH}/city.html",
 }
 RELEVANT = re.compile(r"(schwimm|becken|oeffnungszeit|ferien|feiertag)", re.I)
 UA = {"User-Agent": "badi-attendance plan archive (personal, weekly)"}

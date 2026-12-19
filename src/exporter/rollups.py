@@ -12,6 +12,8 @@ the single source for the rollup and the pages.
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from groups import CLASS_STAY_MIN
+
 _TZ = ZoneInfo("Europe/Zurich")
 
 SCHEMA = """
@@ -167,9 +169,14 @@ def calendar_rows(first: date, last: date) -> list[tuple]:
 
 
 def day_kind(school: str | None, public: str | None) -> str:
-    """Which forecast profile a day uses. Public holidays use the Sunday profile."""
+    """Which forecast profile a day uses. Public holidays use the Sunday profile.
+
+    Summer holidays are their own season (outdoor pools open, indoor pools nearly
+    empty), so the other holidays are not forecast from summer weeks."""
     if public:
         return "public_holiday"
+    if school == "Sommerferien":
+        return "summer_holiday"
     return "school_holiday" if school else "school_day"
 
 
@@ -184,7 +191,7 @@ CREATE TABLE IF NOT EXISTS calendar_days (
 
 CREATE TABLE IF NOT EXISTS forecast_slots (
     location    TEXT     NOT NULL,
-    kind        TEXT     NOT NULL,      -- school_day | school_holiday
+    kind        TEXT     NOT NULL,      -- school_day | school_holiday | summer_holiday
     dow         SMALLINT NOT NULL,      -- 0 = Monday
     slot_min    SMALLINT NOT NULL,      -- minutes after local midnight, 15-min steps
     p25         REAL, median REAL, p75 REAL,
@@ -192,14 +199,19 @@ CREATE TABLE IF NOT EXISTS forecast_slots (
     computed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (location, kind, dow, slot_min)
 );
+-- median people in detected school classes during the slot (groups.py)
+ALTER TABLE forecast_slots ADD COLUMN IF NOT EXISTS classes REAL;
 """
 
 FORECAST_REFRESH = """
 WITH days AS (                      -- complete, non-holiday days of each kind
     SELECT d.day, d.location, d.dow,
-           CASE WHEN c.school_holiday IS NOT NULL THEN 'school_holiday' ELSE 'school_day' END AS kind
+           CASE WHEN c.school_holiday = 'Sommerferien' THEN 'summer_holiday'
+                WHEN c.school_holiday IS NOT NULL THEN 'school_holiday'
+                ELSE 'school_day' END AS kind                  -- same rule as day_kind()
     FROM occupancy_daily d JOIN calendar_days c USING (day)
     WHERE c.public_holiday IS NULL AND d.slots_with_data >= 0.9 * d.open_slots
+      AND d.mean_open >= 15                                   -- skip closures (maintenance)
       AND d.day >= $1::date - 400
 ), recent AS (                      -- the last 8 per location, kind and weekday
     SELECT * FROM (
@@ -211,23 +223,30 @@ WITH days AS (                      -- complete, non-holiday days of each kind
            (EXTRACT(HOUR FROM q.bucket AT TIME ZONE 'Europe/Zurich') * 60
             + EXTRACT(MINUTE FROM q.bucket AT TIME ZONE 'Europe/Zurich'))::int AS slot_min,
            r.day,
-           CASE r.location WHEN 'oerlikon' THEN q.avg_oerlikon ELSE q.avg_city END AS v
+           CASE r.location WHEN 'oerlikon' THEN q.avg_oerlikon ELSE q.avg_city END AS v,
+           (SELECT coalesce(sum(e.size), 0) FROM class_events e       -- present at mid-slot
+            WHERE e.location = r.location
+              AND e.ts <= q.bucket + interval '450 seconds'
+              AND e.ts > q.bucket + interval '450 seconds' - $2::int * interval '1 minute'
+           ) AS classes
     FROM recent r
     JOIN occupancy_15min q
       ON q.bucket >= (r.day::timestamp AT TIME ZONE 'Europe/Zurich')
      AND q.bucket < ((r.day + 1)::timestamp AT TIME ZONE 'Europe/Zurich')
 )
-INSERT INTO forecast_slots (location, kind, dow, slot_min, p25, median, p75, n_days, computed_at)
+INSERT INTO forecast_slots (location, kind, dow, slot_min, p25, median, p75, classes, n_days,
+                            computed_at)
 SELECT location, kind, dow, slot_min,
        percentile_cont(0.25) WITHIN GROUP (ORDER BY v),
        percentile_cont(0.5) WITHIN GROUP (ORDER BY v),
        percentile_cont(0.75) WITHIN GROUP (ORDER BY v),
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY classes),
        count(DISTINCT day), now()
 FROM values WHERE v IS NOT NULL
 GROUP BY location, kind, dow, slot_min
 ON CONFLICT (location, kind, dow, slot_min) DO UPDATE SET
     p25 = EXCLUDED.p25, median = EXCLUDED.median, p75 = EXCLUDED.p75,
-    n_days = EXCLUDED.n_days, computed_at = EXCLUDED.computed_at
+    classes = EXCLUDED.classes, n_days = EXCLUDED.n_days, computed_at = EXCLUDED.computed_at
 """
 
 
@@ -239,5 +258,7 @@ async def refresh_forecast(conn, today: date) -> int:
         "ON CONFLICT (day) DO UPDATE SET school_holiday = EXCLUDED.school_holiday, "
         "public_holiday = EXCLUDED.public_holiday",
         calendar_rows(date(2026, 1, 1), date(today.year + 2, 12, 31)))
-    status = await conn.execute(FORECAST_REFRESH, today)
+    async with conn.transaction():                      # kinds or slots may vanish
+        await conn.execute("DELETE FROM forecast_slots")
+        status = await conn.execute(FORECAST_REFRESH, today, CLASS_STAY_MIN)
     return int(status.split()[-1])

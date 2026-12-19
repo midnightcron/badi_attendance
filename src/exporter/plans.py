@@ -13,7 +13,7 @@ A plan is "regular" (valid from its "ab <date>" until the next regular plan) or
 import re
 import statistics as st
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 
 MONTHS = {"januar": 1, "februar": 2, "märz": 3, "maerz": 3, "april": 4, "mai": 5, "juni": 6,
           "juli": 7, "august": 8, "september": 9, "oktober": 10, "november": 11,
@@ -142,6 +142,21 @@ def parse(path: str, name: str | None = None) -> list[Plan]:
     return plans_out
 
 
+HOURS_LINE = re.compile(r"(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2})\s*[–-]\s*(\d{1,2})\s*Uhr")
+
+
+def parse_hours(path: str) -> list[tuple[date, int, int]]:
+    """Holiday opening hours ("Montag 21.12.2026 6–22 Uhr ..."): (day, open_h, close_h).
+
+    The first range on a line is public swimming; a sauna range may follow."""
+    import pdfplumber
+
+    with pdfplumber.open(path) as pdf:
+        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+    return [(date(int(y), int(mo), int(d)), int(a), int(b))
+            for d, mo, y, a, b in HOURS_LINE.findall(text)]
+
+
 def plan_for(plans: list[tuple[str, Plan]], day: date) -> Plan | None:
     """The plan valid on a day: a temporary plan covering it, else the latest regular one."""
     temp = [p for _, p in plans if p.kind == "temporary" and p.valid_from
@@ -174,6 +189,14 @@ CREATE TABLE IF NOT EXISTS lane_plan_cells (
     code     SMALLINT NOT NULL,             -- 1 = public
     PRIMARY KEY (plan_id, dow, slot_min, lane)
 );
+CREATE TABLE IF NOT EXISTS special_hours (   -- holiday hours, override opening_hours
+    location TEXT     NOT NULL,
+    day      DATE     NOT NULL,
+    open_h   SMALLINT NOT NULL,
+    close_h  SMALLINT NOT NULL,
+    sha256   TEXT     NOT NULL,             -- archived PDF it came from
+    PRIMARY KEY (location, day)
+);
 CREATE TABLE IF NOT EXISTS lane_plan_legend (
     plan_id INTEGER  NOT NULL REFERENCES lane_plans(id) ON DELETE CASCADE,
     code    SMALLINT NOT NULL,
@@ -191,8 +214,19 @@ async def load_new(conn, archive: str) -> int:
     await conn.execute(PLAN_SCHEMA)
     known = {r["sha256"] for r in await conn.fetch("SELECT DISTINCT sha256 FROM lane_plans")}
     manifest = json.loads((Path(archive) / "manifest.json").read_text())
+    known_hours = {r["sha256"] for r in
+                   await conn.fetch("SELECT DISTINCT sha256 FROM special_hours")}
     added = 0
     for entry in manifest:
+        if "oeffnungszeit" in entry["name"] and entry["sha256"] not in known_hours \
+                and entry["pool"] in ("oerlikon", "city"):
+            await conn.executemany(
+                "INSERT INTO special_hours VALUES ($1, $2, $3, $4, $5) ON CONFLICT (location, day) "
+                "DO UPDATE SET open_h = EXCLUDED.open_h, close_h = EXCLUDED.close_h, "
+                "sha256 = EXCLUDED.sha256",
+                [(entry["pool"], d, a, b, entry["sha256"])
+                 for d, a, b in parse_hours(str(Path(archive) / entry["file"]))])
+            continue
         if entry["sha256"] in known or not re.search(r"(schwimm|becken)", entry["name"]):
             continue
         for plan in parse(str(Path(archive) / entry["file"]), entry["name"]):
@@ -212,5 +246,4 @@ async def load_new(conn, archive: str) -> int:
     return added
 
 
-__all__ = ["Plan", "parse", "plan_for", "temporary_range", "load_new", "PUBLIC"]
-_ = timedelta
+__all__ = ["Plan", "parse", "parse_hours", "plan_for", "temporary_range", "load_new", "PUBLIC"]
