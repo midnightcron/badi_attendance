@@ -63,8 +63,14 @@ def _is_open(dow: int, h: int, hours: dict) -> bool:
 
 
 async def export_yesterday() -> None:
-    yesterday = (datetime.now(_TZ) - timedelta(days=1)).date()
+    await export_day((datetime.now(_TZ) - timedelta(days=1)).date())
+
+
+async def export_day(yesterday) -> None:
+    """One Zurich calendar day (local midnight to midnight, DST-safe) to parquet."""
+    from rollups import utc_bounds
     log.info(f"Exporting {yesterday}")
+    start, end = utc_bounds(yesterday, yesterday)
 
     dsn = os.environ["DATABASE_URL"]
     conn = await asyncpg.connect(dsn, password=_password())
@@ -73,10 +79,10 @@ async def export_yesterday() -> None:
             """
             SELECT ts, occupancy_oerlikon, occupancy_city
             FROM occupancy
-            WHERE ts >= $1::date AND ts < $1::date + INTERVAL '1 day'
+            WHERE ts >= $1 AND ts < $2
             ORDER BY ts
             """,
-            yesterday,
+            start, end,
         )
     finally:
         await conn.close()
@@ -93,7 +99,7 @@ async def export_yesterday() -> None:
     local_ts = df["timestamp"].dt.tz_convert(_TZ)
     df["hour"] = local_ts.dt.hour.astype("int8")
     df["minute"] = local_ts.dt.minute.astype("int8")
-    df["day_of_week"] = local_ts.dt.dayofweek.astype("int8")
+    df["day_of_week"] = local_ts.dt.day_of_week.astype("int8")
 
     df["occupancy_oerlikon"] = pd.array(df["occupancy_oerlikon"], dtype="Int32")
     df["occupancy_city"] = pd.array(df["occupancy_city"], dtype="Int32")
@@ -108,7 +114,8 @@ async def export_yesterday() -> None:
     )
 
     parquet_dir = Path(os.getenv("PARQUET_DIR", "/data/parquet"))
-    out_path = parquet_dir / f"year={yesterday.year}" / f"month={yesterday.month:02d}" / f"day={yesterday.day:02d}" / "occupancy.parquet"
+    out_path = (parquet_dir / f"year={yesterday.year}" / f"month={yesterday.month:02d}"
+                / f"day={yesterday.day:02d}" / "occupancy.parquet")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_parquet(out_path, index=False, compression="snappy", engine="pyarrow")
@@ -157,5 +164,19 @@ async def _traced_export(backfill: bool = False) -> None:
         telemetry.shutdown()
 
 
+async def reexport(first) -> int:
+    """Rewrite the parquet files from `first` to yesterday (one-off after the day fix)."""
+    day, last, n = first, (datetime.now(_TZ) - timedelta(days=1)).date(), 0
+    while day <= last:
+        await export_day(day)
+        day, n = day + timedelta(days=1), n + 1
+    return n
+
+
 if __name__ == "__main__":
-    asyncio.run(_traced_export(backfill="--backfill" in sys.argv))
+    if "--reexport" in sys.argv:
+        from datetime import date
+        first = date.fromisoformat(sys.argv[sys.argv.index("--reexport") + 1])
+        print(f"Re-exported {asyncio.run(reexport(first))} days")
+    else:
+        asyncio.run(_traced_export(backfill="--backfill" in sys.argv))

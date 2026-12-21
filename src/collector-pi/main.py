@@ -30,6 +30,16 @@ LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 INITIAL_BACKOFF = 2
 MAX_BACKOFF = 120
 BACKOFF_FACTOR = 2
+# The upstream server drops the stream and refuses connections for a few seconds at
+# every full hour (UTC); seen 24 times a day, costs one or two readings.
+HOURLY_RESTART_WINDOW_S = 60
+
+
+def is_hourly_restart(now, error: BaseException) -> bool:
+    """A connection error in the first minute after a full hour: the expected restart."""
+    from websockets.exceptions import ConnectionClosed
+    expected = (ConnectionClosed, EOFError, ConnectionError, OSError, asyncio.TimeoutError)
+    return isinstance(error, expected) and now.minute * 60 + now.second < HOURLY_RESTART_WINDOW_S
 
 logging.basicConfig(
     level=LOG_LEVEL,
@@ -89,11 +99,18 @@ async def collection_loop(pool) -> None:
         except asyncio.CancelledError:
             return
         except Exception as e:
-            log.error("websocket error", exc_info=e)
+            from datetime import datetime, timezone
+            expected = is_hourly_restart(datetime.now(timezone.utc), e)
+            if expected:
+                log.info("upstream hourly restart", error=type(e).__name__)
+            else:
+                log.error("websocket error", exc_info=e)
             if _shutdown_event.is_set():
                 return
             log.info("reconnecting", delay=backoff)
-            telemetry.mark("badi.disconnected", error=e, **{"badi.reconnect_in_s": backoff})
+            telemetry.mark("badi.disconnected", error=None if expected else e,
+                           **{"badi.reconnect_in_s": backoff, "badi.expected": expected,
+                              "badi.error_type": type(e).__name__})
             await asyncio.sleep(backoff)
             backoff = min(backoff * BACKOFF_FACTOR, MAX_BACKOFF)
 
